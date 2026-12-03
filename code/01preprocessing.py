@@ -195,6 +195,69 @@ def clean_mri_data(mri_raw):
     print("Remaining records:", len(mri_clean))
 
     return mri_clean
+
+# ==========================================
+# 5. Validate the cleaned MRI dataset
+# ==========================================
+
+def validate_mri_data(mri_clean):
+    """Validate the cleaned FreeSurfer MRI dataset."""
+
+    print("\n--- CLEANED MRI DATA VALIDATION ---")
+
+    # Identify remaining MRI features
+    mri_features = [
+        col for col in mri_clean.columns
+        if col.startswith("ST")
+        and col.endswith(("SV", "CV", "SA", "TA", "TS"))
+    ]
+
+    # Dataset dimensions
+    print("Number of records:", mri_clean.shape[0])
+    print("Number of columns:", mri_clean.shape[1])
+    print("Unique subjects:", mri_clean["PTID"].nunique())
+    print("Unique MRI images:", mri_clean["IMAGEUID"].nunique())
+    print("Remaining MRI features:", len(mri_features))
+
+    # Check duplicated rows
+    print("Duplicated rows:", mri_clean.duplicated().sum())
+
+    # Check highly missing MRI features
+    missing_pct = mri_clean[mri_features].isna().mean() * 100
+
+    print("MRI features with >90% missingness:",
+          (missing_pct > 90).sum())
+
+    # Check records with no MRI measurements
+    print("Records with all MRI features missing:",
+          mri_clean[mri_features].isna().all(axis=1).sum())
+
+    # Check magnetic field strength
+    print("\n--- MAGNETIC FIELD STRENGTH ---")
+    print(mri_clean["FIELD_STRENGTH"].value_counts(dropna=False))
+
+    # Check quality control
+    print("\n--- QUALITY CONTROL ---")
+    print(mri_clean["OVERALLQC"].value_counts(dropna=False))
+
+    # Validate cleaning criteria
+    assert not mri_clean.empty, \
+        "Cleaned dataset is empty"
+
+    assert len(mri_features) > 0, \
+        "No MRI features remain"
+
+    assert mri_clean.columns.is_unique, \
+        "Duplicated column names detected"
+
+    assert (missing_pct > 90).sum() == 0, \
+        "Highly missing MRI features still exist"
+
+    assert mri_clean[mri_features].isna().all(axis=1).sum() == 0, \
+        "Records with no MRI measurements still exist"
+
+    print("\nAll validation checks passed successfully!")
+    
 # ==========================================
 # ============ Execution block =============
 # ==========================================
@@ -207,6 +270,9 @@ def main():
 
     # Clean the dataset
     mri_clean = clean_mri_data(mri_raw)
+
+    # Validate the cleaned dataset
+    validate_mri_data(mri_clean)
 
 if __name__ == "__main__":
     main()
