@@ -129,13 +129,84 @@ def inspect_mri_data(mri_raw):
         ]
 
         print(f"{suffix}: {len(features)}")
+
+# ==========================================
+# 4. Clean the dataset
+# ==========================================
+def clean_mri_data(mri_raw):
+    """Clean the original FreeSurfer MRI dataset."""
+
+    print("\n--- MRI DATA CLEANING ---")
+
+    # Create a copy of the original dataset
+    mri_clean = mri_raw.copy()
+
+    # Standardize column names
+    mri_clean.columns = (
+        mri_clean.columns.str.strip().str.upper()
+    )
+
+    # Remove duplicate rows based on IMAGEUID
+    mri_clean = mri_clean.drop_duplicates(subset="IMAGEUID")
+
+    # Remove highly missing mri features columns (more than 90% missing values)
+    mri_features = [
+        col for col in mri_clean.columns
+        if col.startswith("ST")
+        and col.endswith(("SV", "CV", "SA", "TA", "TS"))
+    ]
+
+    # Calculate missing percentage for MRI features
+    missing_pct = mri_clean[mri_features].isna().mean() * 100
+
+    # Identify features with more than 90% missing values
+    cols_to_drop = missing_pct[missing_pct > 90].index.tolist()
+
+    # Remove highly missing features
+    mri_clean = mri_clean.drop(columns=cols_to_drop)
+
+    # Report cleaning results
+    print("\n--- HIGH MISSINGNESS FEATURE REMOVAL ---")
+    print("Original MRI features:", len(mri_features))
+    print("Removed MRI features:", len(cols_to_drop))
+    print("Removed columns:", cols_to_drop)
+    print("Remaining MRI features:", len(mri_features) - len(cols_to_drop))
+
+        # Identify remaining MRI features
+    mri_features = [
+        col for col in mri_clean.columns
+        if col.startswith("ST")
+        and col.endswith(("SV", "CV", "SA", "TA", "TS"))
+    ]
+
+    # Record number of rows before removal
+    rows_before = len(mri_clean)
+
+    # Remove rows where all MRI features are missing
+    mri_clean = mri_clean.dropna(
+        subset=mri_features,
+        how="all"
+    )
+
+    # Report cleaning results
+    print("\n--- MISSING MRI RECORD REMOVAL ---")
+    print("Original records:", rows_before)
+    print("Removed records:", rows_before - len(mri_clean))
+    print("Remaining records:", len(mri_clean))
+
+    return mri_clean
 # ==========================================
 # ============ Execution block =============
 # ==========================================
 def main():
+    # Load raw dataset
     mri_raw = load_mri_data("ucsf_fsx7.csv")
 
+    # Inspect the raw dataset
     inspect_mri_data(mri_raw)
+
+    # Clean the dataset
+    mri_clean = clean_mri_data(mri_raw)
 
 if __name__ == "__main__":
     main()
